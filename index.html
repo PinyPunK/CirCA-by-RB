@@ -844,7 +844,7 @@
         <button id="nav-ventas" onclick="switchTab('ventas')">📤 6. Ventas (Salidas)</button>
         <button id="nav-gastos" onclick="switchTab('gastos')">💼 7. Gastos</button>
 
-        <!-- NUEVO APARTADO DE DEVOLUCIONES EN EL MENÚ -->
+        <!-- APARTADO DE DEVOLUCIONES -->
         <div class="sidebar-section-label">↩️ Devoluciones</div>
         <button id="nav-dev_compras" onclick="switchTab('dev_compras')">📦↩️ Devoluciones de Compras</button>
         <button id="nav-dev_ventas" onclick="switchTab('dev_ventas')">🧾↩️ Devoluciones de Ventas</button>
@@ -886,7 +886,6 @@
             <button id="subtab-catalogo" class="subtab-btn active" onclick="switchTab('catalogo')">📦 Artículos</button>
             <button id="subtab-fichas" class="subtab-btn" onclick="switchTab('fichas')">📋 Fichas</button>
         </div>
-        <!-- Subpestañas rápidas cuando estamos dentro de Devoluciones -->
         <div id="devoluciones-subtabs" class="subtabs-bar" style="display:none;">
             <button id="subtab-dev_compras" class="subtab-btn active" onclick="switchTab('dev_compras')">📦↩️ Devoluciones de Compras</button>
             <button id="subtab-dev_ventas" class="subtab-btn" onclick="switchTab('dev_ventas')">🧾↩️ Devoluciones de Ventas</button>
@@ -915,7 +914,7 @@
             <div class="filter-item">
                 <label>↕️ Ordenar por</label>
                 <select id="sort-field" onchange="renderCurrentTab()">
-                    <option value="none">-- Orden de registro --</option>
+                    <option value="none">-- Orden automático (Nº Doc.) --</option>
                     <option value="ref">Referencia / Código</option>
                     <option value="sku">SKU</option>
                     <option value="fecha">Fecha</option>
@@ -1121,7 +1120,7 @@
         <!-- 5. FORMULARIO COMPRAS -->
         <form id="form-compras" class="tab-form" onsubmit="saveRecord(event, 'compras')" style="display:none;">
             <div class="form-grid">
-                <div class="form-group"><label>Núm. Justificante Compra *</label><input type="text" id="comp-just" required placeholder="Ej: FC2026/00002"></div>
+                <div class="form-group"><label>Núm. Justificante Compra *</label><input type="text" id="comp-just" required placeholder="Ej: FC2026/00001"></div>
                 <div class="form-group"><label>Fecha de Compra *</label><input type="date" id="comp-fecha" required></div>
                 <div class="form-group">
                     <label>Proveedor *</label>
@@ -1325,7 +1324,7 @@
             <button type="submit" class="btn-primary" style="width:100%">💾 Guardar Gasto</button>
         </form>
 
-        <!-- 8A. NUEVO FORMULARIO: DEVOLUCIONES DE COMPRAS -->
+        <!-- 8A. FORMULARIO DEVOLUCIONES DE COMPRAS -->
         <form id="form-dev_compras" class="tab-form" onsubmit="saveRecord(event, 'dev_compras')" style="display:none;">
             <div class="form-grid">
                 <div class="form-group"><label>Nº Devolución *</label><input type="text" id="devc-num" required placeholder="Ej: FA/2026/00001"></div>
@@ -1362,7 +1361,6 @@
                     <input type="number" step="0.01" id="devc-total" value="0">
                 </div>
 
-                <!-- Artículos vinculados a la compra seleccionada -->
                 <div class="multi-item-panel">
                     <h4>📦 Artículos incluidos en la Devolución de Compra (Puedes quitar los que no se devuelvan)</h4>
                     <div id="devc-items-list" class="sub-items-box"><em>Selecciona un Nº de Compra arriba para cargar sus artículos.</em></div>
@@ -1371,7 +1369,7 @@
             <button type="submit" class="btn-primary" style="width:100%">💾 Guardar Devolución de Compra</button>
         </form>
 
-        <!-- 8B. NUEVO FORMULARIO: DEVOLUCIONES DE VENTAS -->
+        <!-- 8B. FORMULARIO DEVOLUCIONES DE VENTAS -->
         <form id="form-dev_ventas" class="tab-form" onsubmit="saveRecord(event, 'dev_ventas')" style="display:none;">
             <div class="form-grid">
                 <div class="form-group"><label>Factura Rectificativa *</label><input type="text" id="devv-num" required placeholder="Ej: FR/2026/00001"></div>
@@ -1408,7 +1406,6 @@
                     <input type="number" step="0.01" id="devv-total" value="0">
                 </div>
 
-                <!-- Artículos vinculados a la venta seleccionada -->
                 <div class="multi-item-panel">
                     <h4>🛒 Artículos incluidos en la Devolución de Venta (Puedes quitar los que no se devuelvan)</h4>
                     <div id="devv-items-list" class="sub-items-box"><em>Selecciona una Factura a devolver arriba para cargar sus artículos.</em></div>
@@ -1506,6 +1503,7 @@
        2. MOTOR DE PERSISTENCIA REFORZADO (INDEXEDDB + LOCALSTORAGE)
        ========================================================== */
     const COLLECTIONS = ['empresa', 'catalogo', 'fichas', 'proveedores', 'clientes', 'compras', 'ventas', 'gastos', 'dev_compras', 'dev_ventas', 'ayuda'];
+    const DOC_SORT_TABS = ['ventas', 'compras', 'dev_compras', 'dev_ventas'];
     let currentTab = 'catalogo';
     let editIndex = null;
     let editingRecordId = null;
@@ -1588,6 +1586,24 @@
         } catch (e) {}
     }
 
+    // Ordena siempre de forma ascendente por número de factura o justificante
+    function sortDocumentListAsc(list, tabName) {
+        if (!Array.isArray(list)) return [];
+        if (!DOC_SORT_TABS.includes(tabName)) return list;
+
+        const getDocNumber = (item) => {
+            if (tabName === 'ventas') return String(item.factura || '').trim();
+            if (tabName === 'compras') return String(item.just || item.ref || '').trim();
+            if (tabName === 'dev_compras') return String(item.numDev || item.ref || '').trim();
+            if (tabName === 'dev_ventas') return String(item.numDev || item.ref || '').trim();
+            return '';
+        };
+
+        return list.sort((a, b) =>
+            getDocNumber(a).localeCompare(getDocNumber(b), undefined, { numeric: true, sensitivity: 'base' })
+        );
+    }
+
     function normalizeDB(database) {
         if (!database) database = { ...defaultDB };
         if (!database._deletedIds) database._deletedIds = [];
@@ -1602,6 +1618,7 @@
                 }
                 if (!item._updatedAt) item._updatedAt = 1;
             });
+            database[col] = sortDocumentListAsc(database[col], col);
         });
         return database;
     }
@@ -1976,7 +1993,7 @@
                 }
             });
 
-            merged[col] = Array.from(map.values());
+            merged[col] = sortDocumentListAsc(Array.from(map.values()), col);
         });
         return merged;
     }
@@ -2139,6 +2156,11 @@
     }
 
     async function saveDB() {
+        DOC_SORT_TABS.forEach(col => {
+            if (Array.isArray(db[col])) {
+                db[col] = sortDocumentListAsc(db[col], col);
+            }
+        });
         db._lastModified = Date.now();
         localStorage.setItem('circa_unsaved_changes', 'true');
         await persistLocalOnly();
@@ -2227,7 +2249,10 @@
                 let cmp = valA.localeCompare(valB, undefined, { numeric: true });
                 return sortDir === 'asc' ? cmp : -cmp;
             });
+        } else if (DOC_SORT_TABS.includes(currentTab)) {
+            list = sortDocumentListAsc(list, currentTab);
         }
+
         return list;
     }
 
@@ -3117,7 +3142,6 @@
         if (currentTab === 'fichas') renderFichaPreviews();
         if (currentTab === 'gastos') toggleGastoFiscalBox();
 
-        // Poblar desplegables de Compras y Ventas en los formularios de Devoluciones
         if (currentTab === 'dev_compras') {
             document.getElementById('devc-compra-select').innerHTML = `<option value="">-- Seleccionar registro de compra (${db.compras.length}) --</option>` +
                 db.compras.map((c, i) => `<option value="${i}">${c.just || c.ref} | ${c.prov || '-'} (${c.fecha || '-'} - ${formatEuro(c.total || c.precio)}€)</option>`).join('');
@@ -3541,7 +3565,6 @@
                 items: [...tempDevVentaItems]
             };
 
-            // Devolver los artículos a estado Disponible en el catálogo al registrar devolución de venta
             tempDevVentaItems.forEach(devIt => {
                 const catIdx = db.catalogo.findIndex(c => (c.ref || '').toLowerCase() === (devIt.ref || '').toLowerCase());
                 if (catIdx !== -1) {
@@ -3709,7 +3732,6 @@
         else openPrintWindow(`Ficha - ${tabTitles[currentTab]}`, [item]);
     }
 
-    // GENERADOR DE PDF OFICIAL PARA DEVOLUCIONES DE COMPRA Y FACTURAS RECTIFICATIVAS DE VENTA
     function printDevolucionPDF(dev, tipo) {
         const emp = db.empresa[db.empresa.length - 1] || { nombre: 'CirCA by RB', nif: '', dir: '', tel: '', email: '' };
         const logoUrl = new URL("Logo.jpg", window.location.href).href;
